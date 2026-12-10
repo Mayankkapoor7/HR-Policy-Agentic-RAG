@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{{ app_name }}</title>
+  <link rel="stylesheet" href="/static/css/style.css?v={{ asset_v }}" />
+</head>
+<body>
+  <div class="app-frame">
+    <header class="navbar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">PP</div>
+        <div class="brand-meta">
+          <span class="brand-title">{{ app_name }}</span>
+          <span class="brand-sub">Employee Policy &amp; Operations Desk</span>
+        </div>
+      </div>
+
+      <div class="nav-actions">
+        <div id="healthChip" class="health-chip" title="Backend service status">
+          <span class="health-dot"></span>
+          <span id="healthText">Checking service...</span>
+        </div>
+        <button id="themeToggle" type="button" class="btn-ghost" title="Switch light/dark theme">Dark</button>
+        <button id="clearChatBtn" type="button" class="btn-ghost" title="Clear conversation">Clear</button>
+        <button id="openUpload" type="button" class="btn-outline">+ Upload Policy</button>
+        <button id="toggleInspector" type="button" class="btn-ghost" aria-expanded="true" title="Toggle verification panel">Inspector</button>
+      </div>
+    </header>
+
+    <div class="workspace" id="workspace">
+      <main class="conversation-pane">
+        <div id="chat" class="chat-stream">
+          <section id="welcomeHero" class="welcome-card">
+            <div class="welcome-eyebrow">Internal Policy Intelligence</div>
+            <h1>Ask anything about leave, payroll, remote work, or HR operations.</h1>
+            <p>
+              Answers prioritize PeoplePrime Technologies' verified internal handbook and operations runbook.
+              When internal policy records do not cover external regulations, the assistant checks external sources and flags them clearly.
+            </p>
+            <div class="prompt-grid">
+              <button type="button" class="prompt-chip" data-prompt="How many paid annual leave days do full-time employees get, and how many can be carried forward?">
+                <span class="chip-tag">Leave</span>
+                <span>Annual leave &amp; carryover rules</span>
+              </button>
+              <button type="button" class="prompt-chip" data-prompt="What is our remote work policy and how many days per week are allowed?">
+                <span class="chip-tag">Hybrid</span>
+                <span>Remote work allowance &amp; terms</span>
+              </button>
+              <button type="button" class="prompt-chip" data-prompt="What are P1 and P2 payroll priorities and what should HR do if the leave portal is down?">
+                <span class="chip-tag">Ops</span>
+                <span>Payroll priorities &amp; portal fallback</span>
+              </button>
+              <button type="button" class="prompt-chip" data-prompt="Under India's Maternity Benefit Amendment Act, how many weeks of paid maternity leave apply?">
+                <span class="chip-tag">External</span>
+                <span>Statutory maternity leave rules</span>
+              </button>
+            </div>
+          </section>
+        </div>
+
+        <footer class="composer-dock">
+          <form id="chatForm" class="composer-box">
+            <textarea
+              id="question"
+              rows="1"
+              placeholder="Ask an HR policy, benefits, payroll, or operations question... (Enter to send, Shift+Enter for new line)"
+              required
+            ></textarea>
+            <div class="composer-footer">
+              <span class="composer-hint">Grounded responses cite retrieved policy files or external URLs.</span>
+              <button id="sendBtn" type="submit" class="btn-primary">Send</button>
+            </div>
+          </form>
+        </footer>
+      </main>
+
+      <aside id="inspectorPanel" class="inspector-pane" aria-label="Verification and sources inspector">
+        <div class="inspector-header">
+          <div>
+            <h2>Verification Inspector</h2>
+            <p>Latest retrieval path, evidence checks, and citations.</p>
+          </div>
+        </div>
+
+        <div class="metric-row">
+          <div class="metric-card">
+            <span class="metric-label">Resolution Source</span>
+            <strong id="sourceUsed" class="metric-value">Idle</strong>
+          </div>
+          <div class="metric-card">
+            <span class="metric-label">Response Time</span>
+            <strong id="latencyMetric" class="metric-value">—</strong>
+          </div>
+        </div>
+
+        <div class="inspector-section">
+          <h3>Decision Timeline</h3>
+          <ol id="trace" class="timeline-list">
+            <li class="timeline-empty">Submit a question to inspect routing and retrieval steps.</li>
+          </ol>
+        </div>
+
+        <div class="inspector-section">
+          <h3>Citations</h3>
+          <div id="inspectorCitations" class="citations-list">
+            <div class="timeline-empty">No citations loaded yet.</div>
+          </div>
+        </div>
+      </aside>
+    </div>
+  </div>
+
+  <div id="uploadModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="uploadTitle">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <div>
+          <h2 id="uploadTitle">Index HR Policy Document</h2>
+          <p>Supported formats: PDF, TXT, Markdown, DOCX</p>
+        </div>
+        <button id="closeUpload" type="button" class="icon-close" aria-label="Close modal">×</button>
+      </div>
+      <div class="modal-body">
+        <label class="field-label" for="adminKey">Admin API Key</label>
+        <input id="adminKey" type="password" class="text-input" placeholder="Enter X-Admin-Key" autocomplete="off" />
+
+        <label class="field-label" for="fileInput">Policy Document</label>
+        <label class="file-drop" for="fileInput">
+          <input id="fileInput" type="file" accept=".pdf,.txt,.md,.docx" />
+          <span id="fileNameLabel">Choose a document to chunk and embed</span>
+        </label>
+
+        <button id="uploadBtn" type="button" class="btn-primary full-width">Upload &amp; Index</button>
+        <div id="uploadStatus" class="upload-feedback" aria-live="polite"></div>
+      </div>
+    </div>
+  </div>
+
+  <script src="/static/js/app.js?v={{ asset_v }}"></script>
+</body>
+</html>
