@@ -1,4 +1,5 @@
 import logging
+import re
 from pathlib import Path
 from typing import Literal
 from langchain_core.runnables import RunnableConfig
@@ -58,7 +59,25 @@ def add_trace(state: AgentState, message: str):
 
 
 
+_DIRECT_RE = re.compile(
+    r"^\s*(hi|hello|hey|good\s+(morning|afternoon|evening)|thanks?|thank\s+you|bye|how\s+are\s+you|what\s+can\s+you\s+help(\s+me)?\s+with)\b",
+    re.IGNORECASE,
+)
+_KB_KEYWORD_RE = re.compile(
+    r"\b(leave|sick|remote|wfh|work\s+from\s+home|payroll|salary|payslip|hr|portal|onboarding|offboarding|"
+    r"benefits?|conduct|novacore|peopleprime|holiday|maternity|paternity|allowance|budget|policy|policies|"
+    r"attendance|expense|reimbursement|equity|bonus|overtime|p1|p2|p3|p4|medical|insurance)\b",
+    re.IGNORECASE,
+)
+
+
 def route_question(state: AgentState, config: RunnableConfig | None = None):
+    q = state["question"].strip()
+    if _KB_KEYWORD_RE.search(q):
+        return {"source_used": "kb", "trace": add_trace(state, "Router → KB (fast)")}
+    if _DIRECT_RE.search(q) and len(q.split()) <= 12:
+        return {"source_used": "direct", "trace": add_trace(state, "Router → DIRECT (fast)")}
+
     cfg = _cfg(config)
     router = llm(model=cfg.get("model"), temperature=0.0).with_structured_output(RouteDecision, method="json_mode")
     decision = router.invoke(f"""
@@ -85,15 +104,21 @@ def retrieve_kb(state: AgentState, config: RunnableConfig | None = None):
 
 
 def grade_kb(state: AgentState, config: RunnableConfig | None = None):
+    if not state.get("kb_docs"):
+        return {"kb_grade": "weak", "trace": add_trace(state, "KB evidence grade → WEAK (empty)")}
     cfg = _cfg(config)
     grader = llm(model=cfg.get("model"), temperature=0.0).with_structured_output(EvidenceGrade, method="json_mode")
-    context = "\n\n".join(f"Source: {d.metadata.get('source','unknown')}\n{d.page_content}" for d in state["kb_docs"])
+    context = "\n\n".join(
+        f"Source: {Path(d.metadata.get('source', 'unknown')).name}\n{d.page_content}"
+        for d in state["kb_docs"]
+    )
     grade = grader.invoke(f"""
 You grade evidence for an enterprise HR policy and employee support assistant.
 Question: {state['question']}
 Private company HR KB evidence:\n{context}
-Return good only if the evidence is sufficient to answer confidently and specifically.
-Otherwise return weak. JSON: {{"grade":"good"}} or {{"grade":"weak"}}.
+Return good if the private KB evidence addresses the policy or operational topic asked—even if multiple internal documents or company entities (e.g., PeoplePrime Technologies and NovaCore Technologies) appear with separate policies.
+Return weak only if the private KB clearly lacks the information needed to answer the question.
+JSON: {{"grade":"good"}} or {{"grade":"weak"}}.
 """)
     return {"kb_grade": grade.grade, "trace": add_trace(state, f"KB evidence grade → {grade.grade.upper()}")}
 
@@ -167,10 +192,14 @@ Question: {state['question']}
 
 def generate_from_kb(state: AgentState, config: RunnableConfig | None = None):
     cfg = _cfg(config)
-    context = "\n\n".join(f"[Source: {d.metadata.get('source','unknown')}]\n{d.page_content}" for d in state["kb_docs"])
+    context = "\n\n".join(
+        f"[Source: {Path(d.metadata.get('source', 'unknown')).name}]\n{d.page_content}"
+        for d in state["kb_docs"]
+    )
     answer = llm(model=cfg.get("model"), temperature=cfg.get("temperature", 0.0)).invoke(f"""
 You are an enterprise HR policy and employee support copilot. Answer ONLY from the private company HR KB below.
 Be concise, practical, respectful, and policy-grounded. If steps are present, present them clearly.
+If retrieved documents describe policies for multiple internal entities or handbooks (e.g., PeoplePrime Technologies vs. NovaCore Technologies), state each policy clearly by company/document name.
 Do not invent policy details. Mention that the answer is based on the company's private knowledge base.
 Question: {state['question']}\n\nPrivate KB:\n{context}
 """).content
